@@ -44,12 +44,16 @@
 - 비공개 커뮤니티 생성, 커뮤니티당 게임 선택
 - 초대·가입 신청과 운영진 승인, OWNER / ADMIN / MEMBER 권한 구분
 - 회원 상태·권한 관리와 가입·탈퇴 이력 조회
+- 커뮤니티 소유권 이전, 회원 차단·해제와 재가입 관리
+- 프로필·비밀번호 변경, 전체 기기 로그아웃, 계정 탈퇴와 개인정보 익명화
+- 선택 정보 수집 동의와 회원 정보 공개 설정
 
 ### Discord 연동
 
 - Discord 서버 연결과 클랜원·역할 정보 동기화
 - 로그인 계정과 클랜원 정보의 Discord ID를 비교해 회원 연결
-- 기존 운영진 권한이나 탈퇴·추방 이력이 자동 연결로 변경되지 않도록 처리
+- 기존 운영진 권한 보호, 차단 여부에 따른 Discord 재입장 회원 연결
+- OWNER 승인 기반 Discord DM 발송과 수신자별 결과 조회
 - 클랜원 입퇴장·역할·닉네임 변경 반영과 음성 채널 접속 시간 조회
 
 ### 게임 활동과 이벤트
@@ -68,6 +72,12 @@
 - 운영진 공지 작성·고정, 회원의 새 공지 확인
 - 웹 출석체크와 하루 한 번 랭킹 1점 지급
 
+### 서비스 운영
+
+- 서비스 관리자 전용 서버 상태, 사용자·커뮤니티, 에러 로그와 작업 이력 조회
+- Gemini Function Calling 기반 AI 운영 도우미
+- 운영 데이터와 가상의 체험 데이터 분리, 외부 API 호출 시간·횟수 제한
+
 운영 전환과 공개 화면을 확인한 범위, 실제 연동에서 더 확인할 항목은 [테스트와 남은 작업](docs/05-validation.md)에 정리했습니다.
 
 [기능별 구현 내용](docs/02-features.md)
@@ -79,7 +89,7 @@
 | Backend | Java 21, Spring Boot, Spring Security, JPA |
 | Database | PostgreSQL, Flyway |
 | Frontend | React, TypeScript, Vite |
-| Integration | Discord OAuth2, Discord Bot(JDA), PUBG API |
+| Integration | Discord OAuth2, Discord Bot(JDA), PUBG API, Gemini API (Google GenAI SDK) |
 | Architecture | 모듈러 모놀리스, Spring Modulith 모듈 경계 검증 |
 | Documentation | Markdown, Obsidian |
 
@@ -95,6 +105,12 @@ flowchart LR
     Community --> Discord["Discord 연동"]
     Community --> Game["PUBG 활동·이벤트"]
     Community --> Ranking["랭킹"]
+    Community --> DM["DM 발송"]
+    API --> Admin["서비스 관리자·AI 도우미"]
+    Admin --> DB
+    Admin --> Gemini["Gemini API"]
+    DM --> DiscordAPI
+    DM --> DB
     Auth --> DiscordAPI["Discord OAuth / Bot"]
     Discord --> DiscordAPI
     Game --> PUBG["PUBG Kakao / Steam"]
@@ -129,6 +145,14 @@ PUBG API에서 참가자의 경기 목록을 날짜로 좁힐 수 없었습니�
 
 첫 조회에서 PUBG 요청 한도에 걸리면 대기 시간이 길어집니다. 서버가 먼저 진행률을 돌려주고, 화면이 새 요청을 보낼 때 이미 받은 전적을 재사용하도록 바꿨습니다.
 
+**6. 계정을 탈퇴하는 동안 다른 요청이 들어오면 어떻게 될까?**
+
+세션 검사를 통과한 요청이 탈퇴보다 늦게 처리되면 지운 개인정보가 다시 저장될 수 있습니다. 계정 상태를 잠금 안에서 다시 확인하고, 가입 승인과 자동 회원 연결도 탈퇴와 동시에 진행되지 않도록 바꿨습니다.
+
+**7. AI가 서버의 조회 결과를 잘못 해석하면 어떻게 할까?**
+
+실제 Gemini 호출에서 시간대 변환과 합계 계산이 틀리는 경우가 있었습니다. 숫자와 날짜는 서버에서 계산해 보내고, AI는 조회 결과를 설명하는 역할을 맡도록 했습니다.
+
 [문제 해결 기록 자세히 보기](docs/03-troubleshooting.md)
 
 ## 개발 기록
@@ -138,3 +162,5 @@ PUBG API에서 참가자의 경기 목록을 날짜로 좁힐 수 없었습니�
 - [문제 해결 과정](docs/03-troubleshooting.md)
 - [기술 선택과 설계 고민](docs/04-decisions.md)
 - [테스트 및 남은 작업](docs/05-validation.md)
+- [AI 운영 도우미](docs/07-ai-assistant.md)
+- [서비스 운영과 관리](docs/08-service-operations.md)
